@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Task Configuration Lookup</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 p-6">
+
+    <div id="app-root" class="max-w-7xl mx-auto">
+        </div>
+
+    <div id="task-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center p-4 backdrop-blur-sm">
+        </div>
+
+    <script>
+        // --- MOCK DATA AND CONSTANTS (Copied from React component) ---
+        const TASK_GROUPS = ['Labor Management', 'Payroll Management', 'Food Management', 'Forecast', 'Task Management'];
+        const WORKFLOWS = ['Start of Day', 'Mid Day', 'End of Day']; 
+        const ROLES = ['Manager', 'Shift Manager', 'Owner', 'Supervisor'];
+        const APPS = ['Forecast', 'Inventory', 'Ordering', 'Labor', 'Payroll', 'Checklist'];
+
+        const cleanWorkflowMappings = (mappings) => {
+            const mappedNames = mappings ? mappings.filter(w => WORKFLOWS.includes(w)) : [];
+            const defaultOrder = WORKFLOWS.map((name, index) => ({ name, order: index + 1 }));
+            return defaultOrder
+                .filter(d => mappedNames.includes(d.name))
+                .map(d => ({ name: d.name, order: d.order }))
+                .sort((a, b) => a.order - b.order);
+        };
+
+        let tasks = [
+            { id: 'TID_001', isEnabled: true, taskGroup: 'Forecast', taskFriendlyName: 'Review Forecast', displayOrder: 1, iconURL: 'https://placehold.co/16x16/0000FF/FFFFFF?text=F', groupMappings: ['Forecast'], workflowMappings: cleanWorkflowMappings(['Start of Day', 'End of Day']), roleMappings: [{ role: 'Manager', isActive: true }, { role: 'Owner', isActive: true }], appMappings: ['Forecast', 'Checklist'] },
+            { id: 'TID_002', isEnabled: true, taskGroup: 'Forecast', taskFriendlyName: 'Actual Sales', displayOrder: 2, iconURL: '', groupMappings: ['Forecast'], workflowMappings: cleanWorkflowMappings(['End of Day']), roleMappings: [{ role: 'Shift Manager', isActive: true }], appMappings: ['Forecast'] },
+            { id: 'TID_003', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Alerts', displayOrder: 3, iconURL: 'https://placehold.co/16x16/FF0000/FFFFFF?text=A', groupMappings: ['Food Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [{ role: 'Shift Manager', isActive: true }, { role: 'Supervisor', isActive: false }], appMappings: ['Inventory', 'Ordering'] },
+            { id: 'TID_004', isEnabled: true, taskGroup: 'Food Management', taskFriendlyName: 'Ordering', displayOrder: 4, iconURL: '', groupMappings: ['Food Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [{ role: 'Manager', isActive: true }, { role: 'Supervisor', isActive: true }], appMappings: ['Ordering', 'Labor'] },
+            { id: 'TID_005', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Invoices', displayOrder: 6, iconURL: '', groupMappings: ['Food Management'], workflowMappings: [], roleMappings: [{ role: 'Owner', isActive: false }], appMappings: ['Ordering', 'Payroll'] },
+            { id: 'TID_006', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Credit Memo', displayOrder: 7, iconURL: '', groupMappings: ['Food Management'], workflowMappings: cleanWorkflowMappings(['End of Day']), roleMappings: [], appMappings: ['Inventory'] },
+            { id: 'TID_007', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Inventory', displayOrder: 8, iconURL: '', groupMappings: ['Food Management', 'Task Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [{ role: 'Manager', isActive: true }, { role: 'Shift Manager', isActive: true }], appMappings: ['Inventory'] },
+            { id: 'TID_008', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Transfer Out', displayOrder: 9, iconURL: '', groupMappings: ['Food Management'], workflowMappings: [], roleMappings: [], appMappings: ['Inventory'] },
+            { id: 'TID_009', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Transfer In', displayOrder: 10, iconURL: '', groupMappings: ['Food Management'], workflowMappings: [], roleMappings: [], appMappings: ['Inventory'] },
+            { id: 'TID_010', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Invoices (duplicate)', displayOrder: 11, iconURL: '', groupMappings: ['Food Management', 'Forecast'], workflowMappings: [], roleMappings: [{ role: 'Owner', isActive: true }], appMappings: ['Ordering'] },
+            { id: 'TID_011', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Credit Memo (duplicate)', displayOrder: 12, iconURL: '', groupMappings: ['Food Management'], workflowMappings: [], roleMappings: [], appMappings: ['Ordering'] },
+            { id: 'TID_012', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Waste', displayOrder: 13, iconURL: '', groupMappings: ['Food Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [], appMappings: ['Inventory'] },
+            { id: 'TID_013', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Pending Employees', displayOrder: 14, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Labor'] },
+            { id: 'TID_014', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Schedule', displayOrder: 15, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: cleanWorkflowMappings(['Start of Day']), roleMappings: [{ role: 'Supervisor', isActive: true }], appMappings: ['Labor'] },
+            { id: 'TID_015', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Time Loss summary', displayOrder: 16, iconURL: '', groupMappings: ['Labor Management', 'Payroll Management'], workflowMappings: cleanWorkflowMappings(['End of Day']), roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Labor'] },
+            { id: 'TID_016', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Time Off Request', displayOrder: 17, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [], appMappings: ['Labor'] },
+            { id: 'TID_017', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Availability Request', displayOrder: 18, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [], appMappings: ['Labor'] },
+            { id: 'TID_018', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Awaiting Action from Others', displayOrder: 19, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Labor'] },
+            { id: 'TID_019', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Shift Offer', displayOrder: 20, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [], appMappings: ['Labor'] },
+            { id: 'TID_020', isEnabled: false, taskGroup: 'Labor Management', taskFriendlyName: 'Swap Shift Approval', displayOrder: 21, iconURL: '', groupMappings: ['Labor Management'], workflowMappings: [], roleMappings: [{ role: 'Shift Manager', isActive: true }], appMappings: ['Labor'] },
+            { id: 'TID_021', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Punches for approval (duplicate)', displayOrder: 22, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: [], roleMappings: [{ role: 'Manager', isActive: true }, { role: 'Supervisor', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_022', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Unbalanced Punches', displayOrder: 23, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_023', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Mismatch Punch', displayOrder: 24, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: [], roleMappings: [{ role: 'Owner', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_024', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Previous Day Punch Exception / Punch Exception', displayOrder: 25, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: ['End of Day'], roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_025', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Previous Day Punches / Review Punches', displayOrder: 26, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: ['End of Day'], roleMappings: [{ role: 'Shift Manager', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_026', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Review Misc Pay', displayOrder: 27, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: [], roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_027', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Approaching OT Report', displayOrder: 28, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: cleanWorkflowMappings(['Mid Day']), roleMappings: [{ role: 'Owner', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_028', isEnabled: false, taskGroup: 'Payroll Management', taskFriendlyName: 'Payroll Summary (Close of Day Only)', displayOrder: 29, iconURL: '', groupMappings: ['Payroll Management'], workflowMappings: ['End of Day'], roleMappings: [{ role: 'Manager', isActive: true }], appMappings: ['Payroll'] },
+            { id: 'TID_029', isEnabled: false, taskGroup: 'Food Management', taskFriendlyName: 'Prep Sheet', displayOrder: 30, iconURL: '', groupMappings: ['Food Management'], workflowMappings: ['Start of Day'], roleMappings: [], appMappings: ['Inventory', 'Checklist'] },
+            { id: 'TID_030', isEnabled: false, taskGroup: 'Task Management', taskFriendlyName: 'Start of Day', displayOrder: 31, iconURL: '', groupMappings: ['Task Management'], workflowMappings: ['Start of Day'], roleMappings: [{ role: 'Shift Manager', isActive: true }], appMappings: ['Checklist'] },
+            { id: 'TID_031', isEnabled: false, taskGroup: 'Task Management', taskFriendlyName: 'End of Day', displayOrder: 32, iconURL: '', groupMappings: ['Task Management'], workflowMappings: ['End of Day'], roleMappings: [{ role: 'Shift Manager', isActive: true }], appMappings: ['Checklist'] },
+        ];
+
+
+        // --- STATE & PAGINATION ---
+        let rowsPerPage = 10;
+        let currentPage = 1;
+        let editingTaskId = null;
+        let selectedTask = null;
+        let currentModalTab = 'general'; // Track active tab
+
+        const totalTasks = tasks.length;
+        const getTotalPages = () => Math.ceil(totalTasks / rowsPerPage);
+        const getStartIdx = () => (currentPage - 1) * rowsPerPage;
+        const getEndIdx = () => getStartIdx() + rowsPerPage;
+
+        // --- DOM ELEMENTS ---
+        const appRoot = document.getElementById('app-root');
+        const taskModal = document.getElementById('task-modal');
+        let editInputRef = null;
+
+        // --- UTILITY ICONS (Using simple SVG or unicode) ---
+        const Icons = {
+            ListChecks: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 mr-3 text-indigo-600 inline-block"><path d="M7 6l2 2 4-4"/><path d="M7 12l2 2 4-4"/><path d="M7 18l2 2 4-4"/><path d="M16 8h3"/><path d="M16 14h3"/><path d="M16 20h3"/></svg>`,
+            Pencil: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 ml-2 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`,
+            ChevronLeft: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M15 18l-6-6 6-6"/></svg>`,
+            ChevronRight: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M9 18l6-6-6-6"/></svg>`,
+            Settings: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.78 1.45a2 2 0 0 0 .73 2.73l.15.08a2 2 0 0 1 1 1.73v.56a2 2 0 0 1-1 1.73l-.15.08a2 2 0 0 0-.73 2.73l.78 1.45a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73v.18a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.78-1.45a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.73v-.56a2 2 0 0 1 1-1.73l-.15-.08a2 2 0 0 0 .73-2.73l-.78-1.45a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`,
+            Check: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mr-2"><path d="M20 6L9 17l-5-5"/></svg>`,
+            X: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>`,
+            Briefcase: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><rect x="3" y="7" width="18" height="13" rx="2" ry="2"/><path d="M12 2v5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+            Users: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 10V7a4 4 0 0 0-4-4h-2"/><path d="M17 17v-2a4 4 0 0 0-4-4"/></svg>`,
+            AppWindow: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M6 6L2 10a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2l-4-4"/><path d="M6 12h12"/></svg>`,
+            Info: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 text-indigo-500 hover:text-indigo-700 transition-colors"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`,
+            Layers: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 mr-1"><path d="M12 19l9.5-5.5M12 19L2.5 14m9.5 5v-9"/><path d="M12 10l9.5-5.5L12 1L2.5 5.5z"/></svg>`,
+        };
+
+        // --- GLOBAL HANDLERS (Moved out of template strings) ---
+
+        function updateTasks(newTasks) {
+            tasks = newTasks;
+            renderApp();
+        }
+
+        function toggleTaskEnabled(taskId) {
+            const newTasks = tasks.map(task =>
+                task.id === taskId ? { ...task, isEnabled: !task.isEnabled } : task
+            );
+            updateTasks(newTasks);
+        }
+
+        function handleEditSave(taskId, newName) {
+            if (newName.trim() === '') return;
+            const newTasks = tasks.map(task =>
+                task.id === taskId ? { ...task, taskFriendlyName: newName } : task
+            );
+            updateTasks(newTasks);
+            editingTaskId = null;
+            renderApp();
+        }
+
+        function openConfiguration(task) {
+            selectedTask = JSON.parse(JSON.stringify(task)); 
+            currentModalTab = 'general'; 
+            renderModal();
+            taskModal.classList.remove('hidden');
+        }
+
+        function closeConfiguration() {
+            taskModal.classList.add('hidden');
+            selectedTask = null;
+            currentModalTab = 'general';
+        }
+
+        function handleSaveConfig() {
+            // Commit changes from selectedTask (local copy) back to the main tasks array
+            const newTasks = tasks.map(task =>
+                task.id === selectedTask.id ? selectedTask : task
+            );
+            updateTasks(newTasks);
+            alert(`Configuration for ${selectedTask.taskFriendlyName} saved successfully!`);
+            closeConfiguration();
+        }
+
+        function setCurrentPage(page) {
+            currentPage = Math.max(1, Math.min(page, getTotalPages()));
+            renderApp();
+        }
+
+        function setRowsPerPage(value) {
+            rowsPerPage = Number(value);
+            currentPage = 1;
+            renderApp();
+        }
+        
+        // Modal State Change Handlers
+        function changeModalTab(tabKey) {
+            currentModalTab = tabKey;
+            
+            const contentArea = document.getElementById('modal-content-area');
+            const tabTitle = document.getElementById('modal-tab-title');
+            const sidebarButtons = document.querySelectorAll('#modal-sidebar button');
+
+            if (contentArea && tabTitle) {
+                const tabConfig = tabConfigs.find(t => t.key === tabKey);
+                
+                if (tabConfig) {
+                    tabTitle.innerHTML = tabConfig.label;
+                    contentArea.innerHTML = getTabContent(selectedTask, tabConfig);
+
+                    // Update sidebar active state
+                    sidebarButtons.forEach(btn => {
+                        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-50/50');
+                        btn.classList.add('text-gray-600', 'hover:bg-gray-100');
+                        if (btn.dataset.tab === tabKey) {
+                            btn.classList.add('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-50/50');
+                            btn.classList.remove('text-gray-600', 'hover:bg-gray-100');
+                        }
+                    });
+                }
+            }
+        }
+        
+        function handleTaskGroupChange(e) {
+            const selectedGroup = e.target.value;
+            // FIX: Enforce single mapping
+            selectedTask.groupMappings = selectedGroup ? [selectedGroup] : [];
+            document.getElementById('current-group-display').textContent = selectedGroup || 'None';
+        }
+
+        function handleToggleRole(role, isCheckbox) {
+            let currentMappings = selectedTask.roleMappings || [];
+            const existingIndex = currentMappings.findIndex(m => m.role === role);
+            let newMappings = [...currentMappings];
+
+            if (isCheckbox) {
+                if (existingIndex > -1) {
+                    // REMOVE role
+                    newMappings = currentMappings.filter(m => m.role !== role);
+                } else {
+                    // ADD role, default to active: true
+                    newMappings.push({ role, isActive: true });
+                }
+            } else { // Toggle Active/Inactive button
+                if (existingIndex > -1) {
+                    newMappings[existingIndex].isActive = !newMappings[existingIndex].isActive;
+                } else {
+                    return; // Should only toggle if already mapped
+                }
+            }
+            
+            selectedTask.roleMappings = newMappings;
+            
+            // Re-render only the role content area to reflect state change
+            document.getElementById('modal-content-area').innerHTML = RoleMappingTab(selectedTask);
+        }
+
+        // FIX: The handler now manually updates selectedTask and re-renders the tab.
+        function handleToggleApp(app) {
+            let currentMappings = selectedTask.appMappings || [];
+            let newMappings;
+
+            if (currentMappings.includes(app)) {
+                newMappings = currentMappings.filter((a) => a !== app);
+            } else {
+                newMappings = [...currentMappings, app];
+            }
+            
+            selectedTask.appMappings = newMappings;
+
+            // Re-render only the app content area to reflect state change
+            document.getElementById('modal-content-area').innerHTML = AppMappingTab(selectedTask);
+        }
+
+
+        // --- UTILITY FUNCTIONS ---
+
+        function StatusIndicator(task) {
+            const isEnabled = task.isEnabled;
+            const statusClass = isEnabled ? 'bg-green-500 justify-end' : 'bg-red-500 justify-start';
+            const text = isEnabled ? 'ON' : 'OFF';
+            
+            return `
+                <button
+                    onclick="toggleTaskEnabled('${task.id}')"
+                    class="w-14 h-6 rounded-full transition-colors duration-300 shadow-inner flex items-center p-0.5 ${statusClass} focus:outline-none focus:ring-2 focus:ring-offset-2 ${isEnabled ? 'focus:ring-green-500' : 'focus:ring-red-500'}"
+                    title="${isEnabled ? 'Click to Disable' : 'Click to Enable'}"
+                    aria-checked="${isEnabled}"
+                    role="switch"
+                >
+                    <span class="h-5 w-5 rounded-full bg-white shadow-md transform transition-transform duration-300 flex items-center justify-center text-xs font-semibold ${isEnabled ? 'translate-x-0 text-green-600' : 'translate-x-0 text-red-600'}">
+                        ${text}
+                    </span>
+                </button>
+            `;
+        }
+
+        function TaskNameCell(task) {
+            const isEditing = editingTaskId === task.id;
+
+            if (isEditing) {
+                return `
+                    <input
+                        id="edit-input-${task.id}"
+                        type="text"
+                        value="${task.taskFriendlyName}"
+                        onkeydown="if(event.key==='Enter') { this.blur(); } else if(event.key==='Escape') { editingTaskId=null; renderApp(); }"
+                        onblur="handleEditSave('${task.id}', this.value)"
+                        class="w-full px-2 py-1 text-sm font-medium border border-indigo-400 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"
+                    />
+                `;
+            }
+
+            return `
+                <div class="flex items-center group cursor-text" onclick="editingTaskId='${task.id}'; renderApp(); document.getElementById('edit-input-${task.id}') && document.getElementById('edit-input-${task.id}').focus();">
+                    <button
+                        onclick="event.stopPropagation(); openConfiguration(${JSON.stringify(task).replace(/"/g, '&quot;')});"
+                        class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 hover:underline transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:rounded-md"
+                    >
+                        ${task.taskFriendlyName}
+                    </button>
+                    ${Icons.Pencil}
+                </div>
+            `;
+        }
+
+        function MappingSummaryCell(task) {
+            const activeRolesCount = task.roleMappings?.filter(r => r.isActive).length || 0;
+            const inactiveRolesCount = task.roleMappings?.filter(r => !r.isActive).length || 0;
+            const totalMappings = (task.groupMappings?.length || 0) + (task.workflowMappings?.length || 0) + (task.roleMappings?.length || 0) + (task.appMappings?.length || 0);
+
+            // Popover Content HTML
+            const popoverContent = `
+                <div class="p-4 space-y-3 max-w-sm">
+                    <h5 class="text-sm font-bold text-gray-800 border-b pb-1 mb-2">Detailed Mappings</h5>
+                    
+                    <div class="text-xs">
+                        <p class="font-semibold text-blue-700 flex items-center mb-1">${Icons.Briefcase.replace(/w-5 h-5/, 'w-3 h-3')} Task Groups (${task.groupMappings?.length || 0}):</p>
+                        <div class="flex flex-wrap gap-1">
+                            ${task.groupMappings?.length > 0 ? 
+                                task.groupMappings.map(g => `<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">${g}</span>`).join('')
+                                : `<span class="text-gray-500 italic">None Mapped</span>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="text-xs">
+                        <p class="font-semibold text-purple-700 flex items-center mb-1">${Icons.Layers} Workflows (${task.workflowMappings?.length || 0}):</p>
+                        <div class="flex flex-wrap gap-1">
+                            ${task.workflowMappings?.length > 0 ? 
+                                task.workflowMappings.map(w => `<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">${w.name} (Order: ${w.order})</span>`).join('')
+                                : `<span class="text-gray-500 italic">None Mapped</span>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="text-xs">
+                        <p class="font-semibold text-green-700 flex items-center mb-1">${Icons.Users.replace(/w-5 h-5/, 'w-3 h-3')} Roles (Active: ${activeRolesCount}, Inactive: ${inactiveRolesCount}):</p>
+                        <div class="flex flex-wrap gap-1">
+                            ${task.roleMappings?.length > 0 ? 
+                                task.roleMappings.map(r => `
+                                    <span class="px-2 py-0.5 rounded-full font-medium ${r.isActive ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}">
+                                        ${r.role} (${r.isActive ? 'A' : 'I'})
+                                    </span>
+                                `).join('')
+                                : `<span class="text-gray-500 italic">None Mapped</span>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="text-xs">
+                        <p class="font-semibold text-yellow-700 flex items-center mb-1">${Icons.AppWindow.replace(/w-5 h-5/, 'w-3 h-3')} Applications (${task.appMappings?.length || 0}):</p>
+                        <div class="flex flex-wrap gap-1">
+                            ${task.appMappings?.length > 0 ? 
+                                task.appMappings.map(a => `<span class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">${a}</span>`).join('')
+                                : `<span class="text-gray-500 italic">None Mapped</span>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            return `
+                <td class="px-3 py-4 text-sm text-gray-600 relative group border-r border-gray-200">
+                    <div class="flex flex-wrap gap-1 text-xs items-center cursor-default">
+                        ${Icons.Info}
+                        <span class="text-gray-700 ml-1 font-medium text-xs">View Details (${totalMappings})</span>
+
+                        <div class="absolute right-1/2 translate-x-1/2 top-full mt-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+                            <div class="bg-white border border-gray-200 rounded-lg shadow-2xl w-full min-w-[300px] overflow-hidden">
+                                ${popoverContent}
+                            </div>
+                            <div class="absolute bottom-full right-1/2 transform translate-x-1/2 translate-y-2 w-3 h-3 bg-white rotate-45 border-l border-t border-gray-200 -z-10"></div>
+                        </div>
+                    </div>
+                </td>
+            `;
+        }
+
+        // --- MODAL TAB CONTENT GENERATORS ---
+
+        function GeneralSettingsTab(task) {
+            return `
+                <div class="space-y-6">
+                    <h5 class="text-md font-semibold text-gray-800">Basic Task Metadata</h5>
+                    
+                    <div class="flex items-center space-x-4">
+                        <label class="text-sm font-medium text-gray-700 w-32">Task Name:</label>
+                        <input
+                            type="text"
+                            value="${task.taskFriendlyName}"
+                            readonly
+                            class="flex-1 px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-900 cursor-not-allowed"
+                        />
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <label class="text-sm font-medium text-gray-700 w-32">ICON URL:</label>
+                        <input
+                            type="text"
+                            id="icon-url-input"
+                            value="${task.iconURL || ''}"
+                            onchange="selectedTask.iconURL = this.value; document.getElementById('icon-preview').src = this.value;"
+                            placeholder="e.g., https://example.com/icon.png"
+                            class="flex-1 px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                        />
+                        <img
+                            id="icon-preview"
+                            src="${task.iconURL || 'https://placehold.co/32x32/FFC0CB/000000?text=X'}"
+                            alt="Task Icon Preview"
+                            class="w-8 h-8 rounded border border-gray-300 object-contain"
+                            onerror="this.src='https://placehold.co/32x32/FFC0CB/000000?text=X';"
+                        />
+                    </div>
+                </div>
+            `;
+        }
+
+        function TaskGroupMappingTab(task) {
+            // FIX: Enforce only the first element for the selection dropdown
+            let currentMapping = task.groupMappings?.[0] || ''; 
+            
+            return `
+                <div class="space-y-4">
+                    <h5 class="text-md font-semibold text-gray-800">Assign Single Task Group</h5>
+                    <p class="text-sm text-gray-500">Select the primary group this task belongs to. Only one group can be assigned.</p>
+                    
+                    <select
+                      id="group-select"
+                      onchange="handleTaskGroupChange(event)"
+                      class="block w-full md:w-1/2 py-2 px-3 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    >
+                      <option value="">-- Select Task Group --</option>
+                      ${TASK_GROUPS.map(group => `
+                          <option value="${group}" ${currentMapping === group ? 'selected' : ''}>
+                              ${group}
+                          </option>
+                      `).join('')}
+                    </select>
+                    <p class="text-sm mt-2">
+                        Current Group: <span id="current-group-display" class="font-semibold text-indigo-600">${currentMapping || 'None'}</span>
+                    </p>
+                </div>
+            `;
+        }
+
+        function RoleMappingTab(task) {
+            const currentMappings = task.roleMappings || [];
+            const isRoleMapped = (role) => currentMappings.some((m) => m.role === role);
+            const getRoleStatus = (role) => currentMappings.find((m) => m.role === role)?.isActive;
+
+            return `
+                <div class="space-y-4">
+                    <div class="text-sm text-gray-500">
+                        Check the box to map the role to the task. Use the toggle button to set the role as Active/Inactive for this task.
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${ROLES.map((role) => {
+                            const mapped = isRoleMapped(role);
+                            const active = getRoleStatus(role);
+                            const statusText = active === true ? 'Active' : (active === false ? 'Inactive' : 'Inactive');
+                            const statusBg = active === true ? 'bg-green-600 hover:bg-green-700' : 'bg-orange-600 hover:bg-orange-700';
+                            const containerBorder = mapped ? (active ? 'border-green-400 bg-green-50' : 'border-orange-400 bg-orange-50') : 'border-gray-200 bg-white hover:bg-gray-50';
+
+                            return `
+                                <div
+                                    class="flex justify-between items-center p-3 rounded-xl shadow-sm border transition-all duration-200 ${containerBorder}"
+                                >
+                                    <label class="flex items-center cursor-pointer p-2 rounded-md border-0">
+                                        <input 
+                                            type="checkbox" 
+                                            ${mapped ? 'checked' : ''} 
+                                            onchange="handleToggleRole('${role}', true)"
+                                            class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                        />
+                                        <span class="ml-3 text-sm font-medium text-gray-700">${role}</span>
+                                    </label>
+
+                                    <button
+                                        onclick="handleToggleRole('${role}', false)"
+                                        ${!mapped ? 'disabled' : ''}
+                                        class="ml-4 px-3 py-1.5 rounded-full text-xs font-semibold text-white transition-colors duration-200 shadow-md ${
+                                            mapped ? statusBg : 'bg-gray-300 text-gray-600 cursor-not-allowed'
+                                        }"
+                                        title="${mapped ? 'Click to toggle status' : 'Map role first'}"
+                                    >
+                                        ${statusText}
+                                    </button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function AppMappingTab(task) {
+            const currentMappings = task.appMappings || [];
+
+            return `
+                <div class="space-y-4">
+                    <h5 class="text-md font-semibold text-gray-800">Mapped Applications</h5>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        ${APPS.map((app) => {
+                            const isSelected = currentMappings.includes(app);
+                            // FIX: Correctly omit the 'checked' attribute if false, and use 'checked' if true.
+                            const checkedAttribute = isSelected ? 'checked' : ''; 
+                            return `
+                                <label class="flex items-center cursor-pointer p-2 rounded-md transition-colors duration-200 ${isSelected ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-gray-200 hover:bg-gray-50'} border">
+                                    <input
+                                        type="checkbox"
+                                        ${checkedAttribute} 
+                                        onclick="handleToggleApp('${app}')"
+                                        class="form-checkbox h-4 w-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                    />
+                                    <span class="ml-3 text-sm font-medium text-gray-700">${app}</span>
+                                </label>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+
+        // Central function to get content based on the active tab
+        function getTabContent(task, tabConfig) {
+            switch (tabConfig.key) {
+                case 'general':
+                    return GeneralSettingsTab(task);
+                case 'groups':
+                    return TaskGroupMappingTab(task);
+                case 'roles':
+                    return RoleMappingTab(task);
+                case 'apps':
+                    return AppMappingTab(task);
+                default:
+                    return `<p class="text-gray-500">Content for ${tabConfig.label} is not yet implemented.</p>`;
+            }
+        }
+        
+        // --- DATA & CONFIGS ---
+        const tabConfigs = [
+            { key: 'general', label: '1. General Settings', icon: Icons.Settings },
+            { key: 'groups', label: '2. Task Groups', icon: Icons.Briefcase.replace(/w-5 h-5/, 'w-5 h-5') },
+            { key: 'roles', label: '3. Roles & Status', icon: Icons.Users.replace(/w-5 h-5/, 'w-5 h-5') },
+            { key: 'apps', label: '4. Applications', icon: Icons.AppWindow.replace(/w-5 h-5/, 'w-5 h-5') },
+        ];
+
+
+        // --- MODAL RENDER FUNCTION ---
+        function renderModal() {
+            if (!selectedTask) return;
+            
+            const activeTabConfig = tabConfigs.find(t => t.key === currentModalTab) || tabConfigs[0];
+            const contentHtml = getTabContent(selectedTask, activeTabConfig);
+
+            const modalHtml = `
+                <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl transform transition-all duration-300 scale-100 overflow-hidden">
+                    <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-indigo-50">
+                        <div>
+                            <h3 class="text-xl font-bold text-indigo-700 flex items-center">
+                                ${Icons.Settings.replace(/w-6 h-6/, 'w-6 h-6 mr-3 text-indigo-500')}
+                                Task Configuration
+                            </h3>
+                            <p class="text-sm text-gray-600 mt-1 flex items-center">
+                                Configuring: <span class="w-3 h-3 mx-2 text-indigo-400">●</span>
+                                <span class="font-semibold text-indigo-900">${selectedTask.taskFriendlyName}</span>
+                            </p>
+                        </div>
+                        <button
+                            onclick="closeConfiguration()"
+                            class="p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                        >
+                            ${Icons.X}
+                        </button>
+                    </div>
+
+                    <div class="grid md:grid-cols-4 min-h-[400px]">
+                        <div id="modal-sidebar" class="md:col-span-1 p-4 space-y-2 bg-gray-50 border-r">
+                            ${tabConfigs.map(tab => `
+                                <button
+                                    data-tab="${tab.key}"
+                                    onclick="changeModalTab('${tab.key}')"
+                                    class="flex items-center space-x-2 py-3 px-4 transition-all duration-300 rounded-lg w-full justify-start ${tab.key === activeTabConfig.key ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-50/50' : 'text-gray-600 hover:bg-gray-100'}"
+                                >
+                                    ${tab.icon.replace(/w-5 h-5/, 'w-5 h-5')}
+                                    <span class="font-medium text-sm text-left">${tab.label}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="md:col-span-3 p-6 flex flex-col">
+                            <h4 id="modal-tab-title" class="text-lg font-semibold mb-4 text-gray-800 border-b pb-2">
+                                ${activeTabConfig.label}
+                            </h4>
+                            <div id="modal-content-area" class="flex-grow overflow-y-auto pr-2">
+                                ${contentHtml}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border-t border-gray-100 flex justify-end space-x-3 bg-gray-50">
+                        <button
+                            onclick="closeConfiguration()"
+                            class="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors font-medium shadow-sm"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onclick="handleSaveConfig()"
+                            class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium shadow-lg flex items-center"
+                        >
+                            ${Icons.Check} Save Configuration
+                        </button>
+                    </div>
+                </div>
+            `;
+            taskModal.innerHTML = modalHtml;
+        }
+
+        // --- MAIN RENDER FUNCTION ---
+        function renderTable() {
+            const currentTasks = tasks.slice(getStartIdx(), getEndIdx());
+
+            // Rows per page dropdown
+            const rowsPerPageDropdown = `
+                <div class="flex justify-end mb-4">
+                    <label htmlFor="rows-per-page" class="text-sm font-medium text-gray-700 flex items-center">
+                        Rows per page:
+                        <select
+                            id="rows-per-page"
+                            value="${rowsPerPage}"
+                            onchange="setRowsPerPage(this.value)"
+                            class="ml-2 block w-20 py-1.5 pl-3 pr-8 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        >
+                            <option value="10" ${rowsPerPage === 10 ? 'selected' : ''}>10</option>
+                            <option value="25" ${rowsPerPage === 25 ? 'selected' : ''}>25</option>
+                            <option value="50" ${rowsPerPage === 50 ? 'selected' : ''}>50</option>
+                            <option value="${totalTasks}" ${rowsPerPage === totalTasks ? 'selected' : ''}>All (${totalTasks})</option>
+                        </select>
+                    </label>
+                </div>
+            `;
+
+            // Display only the single primary mapped group in the table for visual consistency
+            const tableRows = currentTasks.length > 0 ? currentTasks.map(task => `
+                <tr key="${task.id}" class="hover:bg-gray-50 transition-colors">
+                    <td class="px-3 py-4 whitespace-nowrap text-sm font-medium text-gray-700 border-r border-gray-200">
+                        ${task.displayOrder}
+                    </td>
+                    <td class="px-3 py-4 whitespace-nowrap text-xs text-gray-500 font-mono border-r border-gray-200">
+                        <span class="font-medium text-gray-800">${task.taskFriendlyName}</span>
+                        <span class="text-gray-400"> | </span>
+                        ${task.id}
+                    </td>
+                    <td class="px-3 py-4 whitespace-nowrap border-r border-gray-200">
+                        ${TaskNameCell(task)}
+                    </td>
+                    <td class="px-3 py-4 text-sm text-gray-600 border-r border-gray-200">
+                        <div class="flex flex-wrap gap-1 text-xs">
+                            ${task.groupMappings && task.groupMappings.length > 0 ? 
+                                `
+                                <span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md font-medium shadow-sm" title="Only the primary group is displayed here.">
+                                    ${task.groupMappings[0]}
+                                </span>
+                                ${task.groupMappings.length > 1 ? `<span class="text-gray-500 text-xs">(+${task.groupMappings.length - 1})</span>` : ''}
+                                `
+                                : '—'
+                            }
+                        </div>
+                    </td>
+                    ${MappingSummaryCell(task)}
+                    <td class="px-3 py-4 whitespace-nowrap text-center">
+                        ${StatusIndicator(task)}
+                    </td>
+                </tr>
+            `).join('') : `
+                <tr>
+                    <td colSpan="6" class="py-10 text-center text-gray-500 font-medium">No tasks found for the current page.</td>
+                </tr>
+            `;
+
+            const tableHtml = `
+                <div class="bg-white shadow-xl rounded-xl overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-indigo-50">
+                            <tr>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider w-[8%] border-r border-gray-200">Order</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider w-[20%] border-r border-gray-200">Task ID</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider w-[18%] border-r border-gray-200">Task Friendly Name</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider w-[18%] border-r border-gray-200">Task Groups</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-indigo-700 uppercase tracking-wider w-[25%] border-r border-gray-200">Mappings Summary</th>
+                                <th class="px-3 py-3 text-center text-xs font-medium text-indigo-700 uppercase tracking-wider w-[6%]">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-100">
+                            ${tableRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            // Pagination Controls
+            const totalPages = getTotalPages();
+            const startIdx = getStartIdx();
+            const endIdx = getEndIdx();
+
+            const pagination = totalPages > 1 ? `
+                <div class="flex justify-between items-center mt-4 p-4 bg-white rounded-xl shadow-lg">
+                    <div class="text-sm text-gray-700">
+                        Showing <span class="font-semibold">${startIdx + 1}</span> to <span class="font-semibold">${Math.min(endIdx, totalTasks)}</span> of <span class="font-semibold">${totalTasks}</span> tasks
+                    </div>
+                    <nav class="flex items-center space-x-2">
+                        <button
+                            onclick="setCurrentPage(${currentPage - 1})"
+                            ${currentPage === 1 ? 'disabled' : ''}
+                            class="p-2 rounded-full border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            ${Icons.ChevronLeft}
+                        </button>
+
+                        <span class="text-sm font-medium text-gray-700">
+                            Page <span class="font-semibold text-indigo-600">${currentPage}</span> of <span class="font-semibold">${totalPages}</span>
+                        </span>
+
+                        <button
+                            onclick="setCurrentPage(${currentPage + 1})"
+                            ${currentPage === totalPages ? 'disabled' : ''}
+                            class="p-2 rounded-full border border-gray-300 bg-white text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            ${Icons.ChevronRight}
+                        </button>
+                    </nav>
+                </div>
+            ` : '';
+
+            return rowsPerPageDropdown + tableHtml + pagination;
+        }
+
+        function renderApp() {
+            const header = `
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">
+                    ${Icons.ListChecks}
+                    Global Task Configuration Lookup (Total: ${totalTasks} Tasks)
+                </h1>
+            `;
+            
+            appRoot.innerHTML = header + renderTable();
+
+            // Re-bind the focus logic after rendering
+            if (editingTaskId) {
+                const inputElement = document.getElementById(`edit-input-${editingTaskId}`);
+                if (inputElement) {
+                    inputElement.focus();
+                }
+            }
+        }
+
+        // Initial render
+        document.addEventListener('DOMContentLoaded', renderApp);
+    </script>
+</body>
+</html>
